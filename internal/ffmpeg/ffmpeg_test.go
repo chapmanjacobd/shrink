@@ -13,6 +13,28 @@ import (
 	"github.com/chapmanjacobd/shrink/internal/models"
 )
 
+func TestSVTAV1Params(t *testing.T) {
+	tests := []struct {
+		name  string
+		extra string
+		want  string
+	}{
+		{"default", "", "tune=0:enable-overlays=1"},
+		{"extra", "lp=12", "tune=0:enable-overlays=1:lp=12"},
+		{"blank extra", "  ", "tune=0:enable-overlays=1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := NewFFmpegProcessor(&models.ProcessorConfig{
+				Video: models.VideoConfig{SVTAV1Params: tt.extra},
+			})
+			if got := p.svtAV1Params(); got != tt.want {
+				t.Errorf("svtAV1Params() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func setupMockFFmpeg(t *testing.T, ffprobeOutput string, ffmpegBehavior string, silenceOutput string) (string, func()) {
 	t.Helper()
 	tempDir := t.TempDir()

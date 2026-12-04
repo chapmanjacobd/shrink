@@ -24,6 +24,7 @@ type ProcessResult struct {
 type VideoConfig struct {
 	Preset               string
 	CRF                  string
+	SVTAV1Params         string
 	TargetVideoBitrate   int64
 	MinSavingsVideo      float64
 	TranscodingVideoRate float64

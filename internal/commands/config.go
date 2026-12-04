@@ -76,6 +76,7 @@ type TranscodingFlags struct {
 type VideoFlags struct {
 	Preset          string `help:"SVT-AV1 preset (0-13, lower is slower/better) (default depends on profile)" env:"SHRINK_PRESET"`
 	CRF             string `help:"CRF value for SVT-AV1 (0-63, lower is better) (default depends on profile)" env:"SHRINK_CRF"`
+	SVTAV1Params    string `name:"svt-av1-params" help:"Extra libsvtav1 parameters appended to tune=0:enable-overlays=1 (e.g. lp=12)" env:"SHRINK_SVT_AV1_PARAMS"`
 	MaxVideoHeight  int    `default:"960" help:"Maximum video height" env:"SHRINK_MAX_VIDEO_HEIGHT"`
 	MaxVideoWidth   int    `default:"1440" help:"Maximum video width" env:"SHRINK_MAX_VIDEO_WIDTH"`
 	Keyframes       bool   `help:"Extract keyframes only" env:"SHRINK_KEYFRAMES"`
@@ -385,6 +386,7 @@ func (c *Config) buildVideoConfig() models.VideoConfig {
 		TranscodingVideoRate: c.TranscodingVideoRate,
 		Preset:               c.Preset,
 		CRF:                  c.CRF,
+		SVTAV1Params:         c.SVTAV1Params,
 		MaxVideoWidth:        c.MaxVideoWidth,
 		MaxVideoHeight:       c.MaxVideoHeight,
 		VideoOnly:            c.VideoOnly,

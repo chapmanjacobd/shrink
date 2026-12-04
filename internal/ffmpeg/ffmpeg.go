@@ -162,6 +162,16 @@ func (p *FFmpegProcessor) Process(ctx context.Context, m *models.ShrinkMedia, cf
 	return p.validateTranscode(ctx, *m, effectiveOutputPath, probe)
 }
 
+// svtAV1Params returns the libsvtav1 parameter string, appending any
+// user-configured extras such as "lp=12".
+func (p *FFmpegProcessor) svtAV1Params() string {
+	params := "tune=0:enable-overlays=1"
+	if extra := strings.TrimSpace(p.config.Video.SVTAV1Params); extra != "" {
+		params += ":" + extra
+	}
+	return params
+}
+
 // buildFFmpegArgs constructs the FFmpeg command arguments.
 // It also returns the effective output path, which contains a %03d placeholder
 // when FFmpeg is asked to split the output.
@@ -202,7 +212,7 @@ func (p *FFmpegProcessor) buildFFmpegArgs(ctx context.Context, inputPath, output
 				fmt.Sprintf("-preset:v:%d", videoOutIdx), p.config.Video.Preset,
 				fmt.Sprintf("-crf:v:%d", videoOutIdx), p.config.Video.CRF,
 				fmt.Sprintf("-pix_fmt:v:%d", videoOutIdx), "yuv420p10le",
-				fmt.Sprintf("-svtav1-params:v:%d", videoOutIdx), "tune=0:enable-overlays=1",
+				fmt.Sprintf("-svtav1-params:v:%d", videoOutIdx), p.svtAV1Params(),
 			)
 
 			// Build video filters
