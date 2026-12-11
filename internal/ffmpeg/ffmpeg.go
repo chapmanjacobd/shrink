@@ -163,7 +163,7 @@ func (p *FFmpegProcessor) Process(ctx context.Context, m *models.ShrinkMedia, cf
 }
 
 // svtAV1Params returns the libsvtav1 parameter string, appending any
-// user-configured extras such as "lp=12".
+// user-configured extras such as "lp=4".
 func (p *FFmpegProcessor) svtAV1Params() string {
 	params := "tune=0:enable-overlays=1"
 	if extra := strings.TrimSpace(p.config.Video.SVTAV1Params); extra != "" {

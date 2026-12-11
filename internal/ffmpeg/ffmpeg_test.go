@@ -20,7 +20,7 @@ func TestSVTAV1Params(t *testing.T) {
 		want  string
 	}{
 		{"default", "", "tune=0:enable-overlays=1"},
-		{"extra", "lp=12", "tune=0:enable-overlays=1:lp=12"},
+		{"extra", "lp=4", "tune=0:enable-overlays=1:lp=4"},
 		{"blank extra", "  ", "tune=0:enable-overlays=1"},
 	}
 	for _, tt := range tests {
