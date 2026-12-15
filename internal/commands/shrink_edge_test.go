@@ -330,6 +330,8 @@ func TestInvalidConfigValuesReturnErrors(t *testing.T) {
 		{name: "zero video threads", args: []string{"--video-threads=0"}, wantErr: "video-threads"},
 		{name: "zero audio threads", args: []string{"--audio-threads=0"}, wantErr: "audio-threads"},
 		{name: "invalid memory limit", args: []string{"--memory-limit=banana"}, wantErr: "memory-limit"},
+		{name: "invalid tmp size", args: []string{"--tmp-size=banana"}, wantErr: "tmp-size"},
+		{name: "negative tmp inodes", args: []string{"--tmp-inodes=-1"}, wantErr: "tmp-inodes"},
 		{name: "invalid savings", args: []string{"--min-savings-video=banana"}, wantErr: "min-savings-video"},
 		{name: "invalid bitrate", args: []string{"--target-audio-bitrate=fast"}, wantErr: "target-audio-bitrate"},
 		{name: "invalid preset", args: []string{"--preset=99"}, wantErr: "preset"},

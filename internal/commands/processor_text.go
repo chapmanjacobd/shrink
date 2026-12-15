@@ -160,6 +160,8 @@ func (p *TextProcessor) processText(ctx context.Context, m *models.ShrinkMedia, 
 		MemoryLimit:   cfg.Common.MemoryLimit,
 		MemorySwapMax: cfg.Common.MemorySwapMax,
 		UseJournald:   cfg.Common.UseJournald,
+		TmpSize:       cfg.Common.TmpSize,
+		TmpInodes:     cfg.Common.TmpInodes,
 		Enabled:       !cfg.Common.DisableSystemd,
 	}
 
@@ -263,6 +265,8 @@ func (p *TextProcessor) runOCR(ctx context.Context, path string, cfg *models.Pro
 		MemoryLimit:   cfg.Common.MemoryLimit,
 		MemorySwapMax: cfg.Common.MemorySwapMax,
 		UseJournald:   cfg.Common.UseJournald,
+		TmpSize:       cfg.Common.TmpSize,
+		TmpInodes:     cfg.Common.TmpInodes,
 		Enabled:       !cfg.Common.DisableSystemd,
 	}
 
@@ -361,6 +365,8 @@ func (p *TextProcessor) processEbookImagesWithManifest(ctx context.Context, outp
 			MemoryLimit:   cfg.Common.MemoryLimit,
 			MemorySwapMax: cfg.Common.MemorySwapMax,
 			UseJournald:   cfg.Common.UseJournald,
+			TmpSize:       cfg.Common.TmpSize,
+			TmpInodes:     cfg.Common.TmpInodes,
 			Enabled:       !cfg.Common.DisableSystemd,
 		}
 
@@ -653,6 +659,8 @@ func (p *TextProcessor) packageToEPUB(ctx context.Context, folderPath, epubPath 
 		MemoryLimit:   cfg.Common.MemoryLimit,
 		MemorySwapMax: cfg.Common.MemorySwapMax,
 		UseJournald:   cfg.Common.UseJournald,
+		TmpSize:       cfg.Common.TmpSize,
+		TmpInodes:     cfg.Common.TmpInodes,
 		Enabled:       !cfg.Common.DisableSystemd,
 	}
 

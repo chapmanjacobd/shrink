@@ -119,6 +119,8 @@ type MemoryFlags struct {
 	MemorySwapMax  string `default:"" help:"Maximum swap usage per process (e.g., 2G, 0 to disable). Default: half of MemoryLimit" env:"SHRINK_MEMORY_SWAP_MAX"`
 	UseJournald    bool   `help:"Use journald-compatible mode for systemd-run" env:"SHRINK_USE_JOURNALD"`
 	DisableSystemd bool   `help:"Disable systemd-run wrapper even if available" env:"SHRINK_DISABLE_SYSTEMD"`
+	TmpSize        string `default:"4G" help:"Maximum size of the private per-command temp tmpfs (e.g., 4G, 512M)" env:"SHRINK_TMP_SIZE"`
+	TmpInodes      int64  `default:"100000" help:"Maximum inodes in the private per-command temp tmpfs. Set to 0 to disable the private tmpfs" env:"SHRINK_TMP_INODES"`
 }
 
 type TimeoutFlags struct {
@@ -201,6 +203,12 @@ func (c *Config) validateConfig() error {
 	}
 	if err := validateSizeFlag("--image-cache-limit", c.ImageCacheLimit, false, false); err != nil {
 		return err
+	}
+	if err := validateSizeFlag("--tmp-size", c.TmpSize, true, false); err != nil {
+		return err
+	}
+	if c.TmpInodes < 0 {
+		return fmt.Errorf("--tmp-inodes cannot be negative")
 	}
 	if c.MaxImagePixels < 0 {
 		return fmt.Errorf("--max-image-pixels cannot be negative")
@@ -373,6 +381,8 @@ func (c *Config) buildCommonConfig() models.CommonConfig {
 		MemorySwapMax:            swapMax,
 		UseJournald:              c.UseJournald,
 		DisableSystemd:           c.DisableSystemd,
+		TmpSize:                  utils.ParseSize(c.TmpSize),
+		TmpInodes:                c.TmpInodes,
 		ArchiveAnalyzeTimeoutSec: archiveAnalyzeTimeoutSec,
 		ArchiveGlobTimeoutSec:    archiveGlobTimeoutSec,
 		ArchiveExtractTimeoutSec: archiveExtractTimeoutSec,

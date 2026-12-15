@@ -169,6 +169,8 @@ func (p *ImageProcessor) processImage(ctx context.Context, m *models.ShrinkMedia
 		MemoryLimit:   cfg.Common.MemoryLimit,
 		MemorySwapMax: cfg.Common.MemorySwapMax,
 		UseJournald:   cfg.Common.UseJournald,
+		TmpSize:       cfg.Common.TmpSize,
+		TmpInodes:     cfg.Common.TmpInodes,
 		Enabled:       !cfg.Common.DisableSystemd,
 	}
 
@@ -291,6 +293,8 @@ func (p *ImageProcessor) processGeoTIFF(ctx context.Context, m *models.ShrinkMed
 		MemoryLimit:   cfg.Common.MemoryLimit,
 		MemorySwapMax: cfg.Common.MemorySwapMax,
 		UseJournald:   cfg.Common.UseJournald,
+		TmpSize:       cfg.Common.TmpSize,
+		TmpInodes:     cfg.Common.TmpInodes,
 		Enabled:       !cfg.Common.DisableSystemd,
 	}
 

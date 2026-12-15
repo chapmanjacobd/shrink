@@ -231,6 +231,8 @@ func (p *ArchiveProcessor) ExtractAndProcess(ctx context.Context, m *models.Shri
 		MemoryLimit:   p.cfg.Common.MemoryLimit,
 		MemorySwapMax: p.cfg.Common.MemorySwapMax,
 		UseJournald:   p.cfg.Common.UseJournald,
+		TmpSize:       p.cfg.Common.TmpSize,
+		TmpInodes:     p.cfg.Common.TmpInodes,
 		Enabled:       !p.cfg.Common.DisableSystemd,
 		Dir:           filepath.Dir(m.Path),
 	}
@@ -827,6 +829,8 @@ func (p *ArchiveProcessor) getPartFilesImpl(path string) []string {
 		MemoryLimit:   p.cfg.Common.MemoryLimit,
 		MemorySwapMax: p.cfg.Common.MemorySwapMax,
 		UseJournald:   p.cfg.Common.UseJournald,
+		TmpSize:       p.cfg.Common.TmpSize,
+		TmpInodes:     p.cfg.Common.TmpInodes,
 		Enabled:       !p.cfg.Common.DisableSystemd,
 		Dir:           dir,
 	}
@@ -1071,6 +1075,8 @@ func (p *ArchiveProcessor) lsarWithStatus(path string) ([]models.ShrinkMedia, bo
 		MemoryLimit:   p.cfg.Common.MemoryLimit,
 		MemorySwapMax: p.cfg.Common.MemorySwapMax,
 		UseJournald:   p.cfg.Common.UseJournald,
+		TmpSize:       p.cfg.Common.TmpSize,
+		TmpInodes:     p.cfg.Common.TmpInodes,
 		Enabled:       !p.cfg.Common.DisableSystemd,
 		Dir:           filepath.Dir(path),
 	}

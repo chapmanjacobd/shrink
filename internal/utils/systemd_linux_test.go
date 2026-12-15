@@ -442,3 +442,86 @@ func TestParseSizeToSystemdCommandE2E(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildSystemdCommandPrivateTmp(t *testing.T) {
+	systemdRun := GetCommandPath("systemd-run")
+	if systemdRun == "" {
+		t.Skip("systemd-run not found, skipping private tmp test")
+	}
+
+	const tmpDir = "/home/test/.cache/shrink/tmp"
+	tests := []struct {
+		name         string
+		cfg          SystemdRunConfig
+		wantScope    bool
+		wantProperty string
+	}{
+		{
+			name: "private tmp size and inodes uses service mode",
+			cfg: SystemdRunConfig{
+				Enabled:   true,
+				TmpDir:    tmpDir,
+				TmpSize:   4 * 1024 * 1024 * 1024,
+				TmpInodes: 100000,
+			},
+			wantProperty: "TemporaryFileSystem=" + tmpDir + ":size=4294967296,nr_inodes=100000",
+		},
+		{
+			name: "private tmp with only inode limit",
+			cfg: SystemdRunConfig{
+				Enabled:   true,
+				TmpDir:    tmpDir,
+				TmpInodes: 50000,
+			},
+			wantProperty: "TemporaryFileSystem=" + tmpDir + ":nr_inodes=50000",
+		},
+		{
+			name: "zero inodes disables private tmp",
+			cfg: SystemdRunConfig{
+				Enabled:     true,
+				MemoryLimit: 1024 * 1024 * 1024,
+				TmpSize:     4 * 1024 * 1024 * 1024,
+				TmpInodes:   0,
+			},
+			wantScope: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd, err := buildSystemdCommand(context.Background(), "true", nil, tt.cfg)
+			if err != nil {
+				t.Fatalf("buildSystemdCommand failed: %v", err)
+			}
+
+			argStr := strings.Join(cmd.Args, " ")
+			if tt.wantScope {
+				if !strings.Contains(argStr, "--scope") {
+					t.Errorf("expected --scope in %s", argStr)
+				}
+				if strings.Contains(argStr, "TemporaryFileSystem") {
+					t.Errorf("unexpected TemporaryFileSystem in %s", argStr)
+				}
+				return
+			}
+
+			for _, want := range []string{"--service-type=exec", "--wait", "--pipe"} {
+				if !strings.Contains(argStr, want) {
+					t.Errorf("expected %s in %s", want, argStr)
+				}
+			}
+			if strings.Contains(argStr, "--scope") {
+				t.Errorf("did not expect --scope with private tmp in %s", argStr)
+			}
+			if !strings.Contains(argStr, tt.wantProperty) {
+				t.Errorf("expected %s in %s", tt.wantProperty, argStr)
+			}
+			for _, name := range []string{"TMPDIR", "CALIBRE_TEMP_DIR", "MAGICK_TEMPORARY_PATH"} {
+				wantEnv := "--setenv=" + name + "=" + tmpDir
+				if !strings.Contains(argStr, wantEnv) {
+					t.Errorf("expected %s in %s", wantEnv, argStr)
+				}
+			}
+		})
+	}
+}

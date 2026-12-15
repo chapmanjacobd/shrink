@@ -16,6 +16,9 @@ type SystemdRunConfig struct {
 	UseJournald   bool
 	Enabled       bool
 	Dir           string // Working directory
+	TmpSize       int64
+	TmpInodes     int64
+	TmpDir        string
 }
 
 // RunCommandWithSystemd executes a command directly without systemd-run wrapper.

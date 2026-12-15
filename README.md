@@ -114,6 +114,9 @@ shrink --active-time 12pm-1pm --active-time 6pm-11pm /path/to/media
 | --audio-threads | Maximum concurrent audio transcodes | `4` |
 | --image-threads | Maximum concurrent image conversions | `8` |
 | --text-threads | Maximum concurrent text conversions | `2` |
+| --memory-limit | Maximum memory per subprocess (e.g. `4G`, `512M`; `0` disables) | `8G` |
+| --tmp-size | Maximum size of each subprocess's private temp tmpfs | `4G` |
+| --tmp-inodes | Maximum inodes in each subprocess's private temp tmpfs (`0` disables) | `100000` |
 
 ### Optimization Flags
 
@@ -138,6 +141,8 @@ shrink --active-time 12pm-1pm --active-time 6pm-11pm /path/to/media
 | --geotiff-mode | `cog` recompresses GeoTIFFs to Cloud Optimized GeoTIFF, `skip` keeps them unchanged, `avif` converts them to AVIF and drops georeferencing | `cog` |
 
 ImageMagick stores large pixel caches in `/tmp` by default. On systems where `/tmp` is tmpfs, an unbounded cache consumes RAM and can fill the filesystem, so `shrink` sets memory, map, and disk limits on each ImageMagick call.
+
+Subprocesses wrapped with `systemd-run` also get a private temporary tmpfs mounted at `~/.cache/shrink/tmp` (created if needed), with `TMPDIR`, `CALIBRE_TEMP_DIR`, and `MAGICK_TEMPORARY_PATH` pointing at it. The tmpfs is removed when the subprocess exits and is capped by `--tmp-size` and `--tmp-inodes`, so Calibre or other tools cannot fill `/tmp` with temporary files. Set `--tmp-inodes=0` or `--disable-systemd` to turn this off.
 
 ### Filter Flags
 

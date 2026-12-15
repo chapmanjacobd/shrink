@@ -127,6 +127,8 @@ func (p *FFmpegProcessor) Process(ctx context.Context, m *models.ShrinkMedia, cf
 		MemoryLimit:   cfg.Common.MemoryLimit,
 		MemorySwapMax: cfg.Common.MemorySwapMax,
 		UseJournald:   cfg.Common.UseJournald,
+		TmpSize:       cfg.Common.TmpSize,
+		TmpInodes:     cfg.Common.TmpInodes,
 		Enabled:       !cfg.Common.DisableSystemd,
 	}
 

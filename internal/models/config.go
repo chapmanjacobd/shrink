@@ -84,6 +84,9 @@ type CommonConfig struct {
 	MemorySwapMax  int64 // Swap limit in bytes (0 = auto, -1 = disable swap)
 	UseJournald    bool  // Use journald-compatible mode for systemd-run
 	DisableSystemd bool  // Disable systemd-run wrapper even if available
+	// Private per-command temp tmpfs via systemd-run (Linux only)
+	TmpSize   int64 // Max bytes in private temp tmpfs (0 = unlimited)
+	TmpInodes int64 // Max inodes in private temp tmpfs (0 = disabled)
 	// Archive processing timeouts
 	ArchiveAnalyzeTimeoutSec int64  // lsar analyze timeout in seconds
 	ArchiveGlobTimeoutSec    int64  // glob operations timeout in seconds
