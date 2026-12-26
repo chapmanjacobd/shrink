@@ -75,7 +75,7 @@ func runShrinkCmdDir(dirPath, tempDir string, args []string) error {
 
 func TestMoveToBrokenMountPoint(t *testing.T) {
 	tempDir := t.TempDir()
-	sourceFile := filepath.Join(tempDir, "broken.avi")
+	sourceFile := filepath.Join(tempDir, "corrupt.avi")
 	_ = os.WriteFile(sourceFile, []byte("broken"), 0o644)
 
 	absPath, _ := filepath.Abs(sourceFile)
@@ -97,7 +97,7 @@ func TestMoveToBrokenMountPoint(t *testing.T) {
 
 	// The expected path is mountPoint + relTarget + (rel path of source to mountpoint)
 	relSource, _ := filepath.Rel(mountPoint, absPath)
-	expectedDest := filepath.Join(mountPoint, relTarget, relSource)
+	expectedDest := filepath.Join(mountPoint, relTarget, utils.BrokenPath(relSource))
 
 	if _, err := os.Stat(expectedDest); os.IsNotExist(err) {
 		t.Errorf("expected broken file to be moved to %s", expectedDest)
@@ -203,10 +203,6 @@ func TestMoveSkipsFilesAlreadyInTarget(t *testing.T) {
 			name: "skipped move",
 			move: func(cmd *ShrinkCmd, path string) { cmd.MoveToSkipped(path, nil) },
 		},
-		{
-			name: "broken move",
-			move: func(cmd *ShrinkCmd, path string) { cmd.MoveToBroken(path, nil) },
-		},
 	}
 
 	for _, tt := range tests {
@@ -222,7 +218,6 @@ func TestMoveSkipsFilesAlreadyInTarget(t *testing.T) {
 
 			cmd := &ShrinkCmd{}
 			cmd.Move = target
-			cmd.MoveBroken = target
 			tt.move(cmd, source)
 
 			if _, err := os.Stat(source); err != nil {
@@ -230,6 +225,131 @@ func TestMoveSkipsFilesAlreadyInTarget(t *testing.T) {
 			}
 			if err := os.Remove(source); err != nil {
 				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestMoveToBrokenDestinations(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, tempDir, mountPoint string) (cmd *ShrinkCmd, source, want string)
+	}{
+		{
+			name: "default renames in place",
+			setup: func(t *testing.T, tempDir, _ string) (*ShrinkCmd, string, string) {
+				srcDir := filepath.Join(tempDir, "src")
+				source := filepath.Join(srcDir, "clip.mp4")
+				if err := os.MkdirAll(srcDir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(source, []byte("broken"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return &ShrinkCmd{}, source, filepath.Join(srcDir, "clip.broken.mp4")
+			},
+		},
+		{
+			name: "move without move-broken uses move folder",
+			setup: func(t *testing.T, tempDir, mountPoint string) (*ShrinkCmd, string, string) {
+				moveDir := filepath.Join(tempDir, "check")
+				relMove, err := filepath.Rel(mountPoint, moveDir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				source := filepath.Join(tempDir, "dump", "clip.mp4")
+				if err := os.MkdirAll(filepath.Dir(source), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(source, []byte("broken"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				relSource, err := filepath.Rel(mountPoint, source)
+				if err != nil {
+					t.Fatal(err)
+				}
+				cmd := &ShrinkCmd{}
+				cmd.Move = ":/" + relMove
+				return cmd, source, filepath.Join(moveDir, utils.BrokenPath(relSource))
+			},
+		},
+		{
+			name: "move-broken overrides move",
+			setup: func(t *testing.T, tempDir, mountPoint string) (*ShrinkCmd, string, string) {
+				moveDir := filepath.Join(tempDir, "check")
+				brokenDir := filepath.Join(tempDir, "broken")
+				relMove, err := filepath.Rel(mountPoint, moveDir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				relBroken, err := filepath.Rel(mountPoint, brokenDir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				source := filepath.Join(tempDir, "dump", "clip.mp4")
+				if err := os.MkdirAll(filepath.Dir(source), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(source, []byte("broken"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				relSource, err := filepath.Rel(mountPoint, source)
+				if err != nil {
+					t.Fatal(err)
+				}
+				cmd := &ShrinkCmd{}
+				cmd.Move = ":/" + relMove
+				cmd.MoveBroken = ":/" + relBroken
+				return cmd, source, filepath.Join(brokenDir, utils.BrokenPath(relSource))
+			},
+		},
+		{
+			name: "file already in move folder is renamed without nesting",
+			setup: func(t *testing.T, tempDir, mountPoint string) (*ShrinkCmd, string, string) {
+				moveDir := filepath.Join(tempDir, "check")
+				relMove, err := filepath.Rel(mountPoint, moveDir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				source := filepath.Join(moveDir, "video", "clip.mkv")
+				if err := os.MkdirAll(filepath.Dir(source), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(source, []byte("broken"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				cmd := &ShrinkCmd{}
+				cmd.Move = ":/" + relMove
+				return cmd, source, filepath.Join(moveDir, "video", "clip.broken.mkv")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tempDir := t.TempDir()
+			mountPoint, err := utils.GetMountPoint(tempDir)
+			if err != nil {
+				t.Fatalf("failed to get mount point: %v", err)
+			}
+			cmd, source, want := tt.setup(t, tempDir, mountPoint)
+			cmd.MoveToBroken(source, nil)
+
+			if _, err := os.Stat(want); err != nil {
+				t.Errorf("expected broken file at %s: %v", want, err)
+			}
+			if _, err := os.Stat(source); err == nil {
+				t.Errorf("expected original source %s to be gone", source)
+			}
+			var files []string
+			_ = filepath.Walk(tempDir, func(path string, info os.FileInfo, err error) error {
+				if err == nil && !info.IsDir() {
+					files = append(files, path)
+				}
+				return nil
+			})
+			if len(files) != 1 || files[0] != want {
+				t.Errorf("expected only %s, found %v", want, files)
 			}
 		})
 	}
@@ -511,73 +631,90 @@ func TestShrinkMultiPartArchive(t *testing.T) {
 }
 
 func TestShrinkBrokenArchive(t *testing.T) {
-	// Test that broken/incomplete archives (lsar returns empty) are moved to --move-broken
-	tempDir := t.TempDir()
-	moveBrokenDir := filepath.Join(tempDir, "broken")
-
-	// Copy multi-part archive files but remove one part to make it broken
-	copyFile(t, "../testutils/testdata/test_archive_multi.zip", filepath.Join(tempDir, "test_archive_multi.zip"))
-	copyFile(t, "../testutils/testdata/test_archive_multi.z02", filepath.Join(tempDir, "test_archive_multi.z02"))
-	// Intentionally NOT copying .z01 to make it broken
-
-	// Create database
-	dbPath := filepath.Join(tempDir, "test.db")
-	db, err := db.Connect(dbPath)
-	if err != nil {
-		t.Fatalf("failed to open db: %v", err)
-	}
-
-	_, err = db.Exec(`CREATE TABLE media (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		path TEXT UNIQUE NOT NULL,
-		size INTEGER,
-		duration REAL,
-		video_count INTEGER,
-		audio_count INTEGER,
-		video_codecs TEXT,
-		audio_codecs TEXT,
-		subtitle_codecs TEXT,
-		media_type TEXT,
-		time_deleted INTEGER DEFAULT 0,
-		is_shrinked INTEGER DEFAULT 0,
-		width INTEGER DEFAULT 0,
-		height INTEGER DEFAULT 0
-	)`)
-	if err != nil {
-		t.Fatalf("failed to create table: %v", err)
-	}
-
-	archivePath := filepath.Join(tempDir, "test_archive_multi.zip")
-	info, _ := os.Stat(archivePath)
-	_, err = db.Exec(`INSERT INTO media (path, size, media_type) VALUES (?, ?, ?)`,
-		archivePath, info.Size(), "archive")
-	if err != nil {
-		t.Fatalf("failed to insert media: %v", err)
-	}
-	_ = db.Close()
-
-	// Run shrink - extraction should fail due to missing part
-	args := []string{"--no-confirm", "--move-broken", moveBrokenDir}
-	_ = runShrinkCmd(dbPath, tempDir, args)
-
-	// Check that the archive was moved to broken directory (preserving full relative path)
-	mountPoint, _ := utils.GetMountPoint(tempDir)
-	relPathZip, _ := filepath.Rel(mountPoint, archivePath)
-	relPathZ02, _ := filepath.Rel(mountPoint, filepath.Join(tempDir, "test_archive_multi.z02"))
-
-	// The .zip and .z02 should be moved to broken
-	parts := []struct {
-		relPath string
-		name    string
+	tests := []struct {
+		name       string
+		flag       string
+		targetKind string
 	}{
-		{relPathZip, "test_archive_multi.zip"},
-		{relPathZ02, "test_archive_multi.z02"},
+		{name: "move-broken directory", flag: "--move-broken", targetKind: "broken"},
+		{name: "move fallback directory", flag: "--move", targetKind: "check"},
 	}
-	for _, part := range parts {
-		movedPath := filepath.Join(moveBrokenDir, part.relPath)
-		if _, err := os.Stat(movedPath); os.IsNotExist(err) {
-			t.Errorf("expected broken archive part in broken dir: %s", movedPath)
-		}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Test that broken/incomplete archives (lsar returns empty) are moved
+			// to the broken target with .broken before the extension.
+			tempDir := t.TempDir()
+			moveBrokenDir := filepath.Join(tempDir, tt.targetKind)
+
+			// Copy multi-part archive files but remove one part to make it broken
+			copyFile(t, "../testutils/testdata/test_archive_multi.zip", filepath.Join(tempDir, "test_archive_multi.zip"))
+			copyFile(t, "../testutils/testdata/test_archive_multi.z02", filepath.Join(tempDir, "test_archive_multi.z02"))
+			// Intentionally NOT copying .z01 to make it broken
+
+			// Create database
+			dbPath := filepath.Join(tempDir, "test.db")
+			db, err := db.Connect(dbPath)
+			if err != nil {
+				t.Fatalf("failed to open db: %v", err)
+			}
+
+			_, err = db.Exec(`CREATE TABLE media (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				path TEXT UNIQUE NOT NULL,
+				size INTEGER,
+				duration REAL,
+				video_count INTEGER,
+				audio_count INTEGER,
+				video_codecs TEXT,
+				audio_codecs TEXT,
+				subtitle_codecs TEXT,
+				media_type TEXT,
+				time_deleted INTEGER DEFAULT 0,
+				is_shrinked INTEGER DEFAULT 0,
+				width INTEGER DEFAULT 0,
+				height INTEGER DEFAULT 0
+			)`)
+			if err != nil {
+				t.Fatalf("failed to create table: %v", err)
+			}
+
+			archivePath := filepath.Join(tempDir, "test_archive_multi.zip")
+			info, _ := os.Stat(archivePath)
+			_, err = db.Exec(`INSERT INTO media (path, size, media_type) VALUES (?, ?, ?)`,
+				archivePath, info.Size(), "archive")
+			if err != nil {
+				t.Fatalf("failed to insert media: %v", err)
+			}
+			_ = db.Close()
+
+			// Run shrink - extraction should fail due to missing part
+			args := []string{"--no-confirm", tt.flag, moveBrokenDir}
+			_ = runShrinkCmd(dbPath, tempDir, args)
+
+			// Check that the archive was moved to broken directory (preserving full relative path)
+			mountPoint, _ := utils.GetMountPoint(tempDir)
+			relPathZip, _ := filepath.Rel(mountPoint, archivePath)
+			relPathZ02, _ := filepath.Rel(mountPoint, filepath.Join(tempDir, "test_archive_multi.z02"))
+
+			// The .zip and .z02 should be moved to broken
+			parts := []struct {
+				relPath string
+				name    string
+			}{
+				{relPathZip, "test_archive_multi.broken.zip"},
+				{relPathZ02, "test_archive_multi.broken.z02"},
+			}
+			for _, part := range parts {
+				movedPath := filepath.Join(moveBrokenDir, utils.BrokenPath(part.relPath))
+				if _, err := os.Stat(movedPath); os.IsNotExist(err) {
+					t.Errorf("expected broken archive part in broken dir: %s", movedPath)
+				}
+				if filepath.Base(movedPath) != part.name {
+					t.Errorf("expected broken filename %s, got %s", part.name, filepath.Base(movedPath))
+				}
+			}
+		})
 	}
 }
 

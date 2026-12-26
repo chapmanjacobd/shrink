@@ -28,7 +28,7 @@ type Config struct {
 
 	ContinueFrom string `help:"Skip media until specific file path is seen" env:"SHRINK_CONTINUE_FROM"`
 	Move         string `help:"Directory to move successful files" env:"SHRINK_MOVE"`
-	MoveBroken   string `help:"Directory to move unsuccessful files" env:"SHRINK_MOVE_BROKEN"`
+	MoveBroken   string `help:"Directory to move broken files (defaults to --move, then rename in place)" env:"SHRINK_MOVE_BROKEN"`
 	ForceShrink  bool   `help:"Force reprocessing of already shrinked files" env:"SHRINK_FORCE_SHRINK"`
 }
 

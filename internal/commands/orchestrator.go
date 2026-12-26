@@ -497,7 +497,7 @@ func (e *Engine) processMedia(ctx context.Context, media []models.ShrinkMedia) {
 
 // processSingle handles the processing of a single media file.
 func (e *Engine) processSingle(ctx context.Context, m models.ShrinkMedia) models.ProcessResult {
-	// Handle broken archives - move to --move-broken without processing
+	// Handle broken archives - rename/move as broken without processing
 	if m.IsBroken {
 		return e.handleBrokenArchive(m)
 	}
@@ -566,16 +566,24 @@ func (e *Engine) processSingle(ctx context.Context, m models.ShrinkMedia) models
 	return result
 }
 
-// handleBrokenArchive handles broken archives by moving them to the broken directory.
+// handleBrokenArchive handles broken archives by marking them as broken.
 func (e *Engine) handleBrokenArchive(m models.ShrinkMedia) models.ProcessResult {
-	slog.Info("Broken archive detected, moving to broken directory", "path", m.Path)
-	if e.cfg.Common.MoveBroken != "" {
-		e.ui.MoveToBroken(m.Path, m.PartFiles)
-	}
-	// Mark as broken (don't mark as deleted - file is moved, not deleted)
-	db.MarkBroken(e.sqlDBs, m.Path)
+	slog.Info("Broken archive detected, marking as broken", "path", m.Path)
+	e.markBroken(m, m.PartFiles)
 	e.metrics.RecordFailure(m.DisplayCategory(), 0)
 	return models.ProcessResult{SourcePath: m.Path, Success: false}
+}
+
+// markBroken renames or moves the broken file and records its status.
+func (e *Engine) markBroken(m models.ShrinkMedia, partFiles []string) {
+	e.ui.MoveToBroken(m.Path, partFiles)
+	db.MarkBroken(e.sqlDBs, m.Path)
+}
+
+// hasBrokenDestination reports whether broken files should move to a --move or
+// --move-broken directory rather than being renamed in place.
+func (e *Engine) hasBrokenDestination() bool {
+	return e.engCfg.Move != "" || e.cfg.Common.MoveBroken != ""
 }
 
 // captureTimestamps captures the original access and modification times of a file.
@@ -626,18 +634,16 @@ func (e *Engine) handleProcessingError(ctx context.Context, m models.ShrinkMedia
 		// OOM kill - file is likely still playable, just heavy to convert
 		// Mark as error but don't delete or mark as broken/unplayable
 		slog.Debug("Marking file as error due to OOM/environment kill", "path", m.Path)
-		if e.cfg.Common.MoveBroken != "" {
-			e.ui.MoveToBroken(m.Path, result.PartFiles)
-			db.MarkBroken(e.sqlDBs, m.Path)
+		if e.hasBrokenDestination() {
+			e.markBroken(m, result.PartFiles)
 		} else {
 			// Just mark as error - don't delete (file is likely still playable)
 			db.MarkProcessingError(e.sqlDBs, m.Path)
 		}
 	} else {
 		// Mark as processing error or broken based on context
-		if e.cfg.Common.MoveBroken != "" {
-			e.ui.MoveToBroken(m.Path, result.PartFiles)
-			db.MarkBroken(e.sqlDBs, m.Path)
+		if e.hasBrokenDestination() {
+			e.markBroken(m, result.PartFiles)
 		} else if e.cfg.Common.DeleteUnplayable && isUnplayableVideoAudio(m, result.Error) {
 			// Only delete if ffprobe failed on video/audio files
 			// For other media types, ffprobe failure is too risky to delete
@@ -648,8 +654,7 @@ func (e *Engine) handleProcessingError(ctx context.Context, m models.ShrinkMedia
 				_ = os.Remove(result.SourcePath)
 			}
 		} else {
-			// Just mark as error without moving/deleting
-			db.MarkProcessingError(e.sqlDBs, m.Path)
+			e.markBroken(m, result.PartFiles)
 		}
 	}
 
@@ -690,10 +695,9 @@ func (e *Engine) handleUnsuccessfulProcessing(m models.ShrinkMedia, result model
 	// Processing succeeded but produced no valid output (e.g. invalid file)
 	e.metrics.RecordFailure(m.DisplayCategory(), elapsed)
 
-	if e.cfg.Common.MoveBroken != "" {
+	if e.hasBrokenDestination() {
 		// handleUnsuccessfulProcessing doesn't have PartFiles, but we can call it with nil
-		e.ui.MoveToBroken(m.Path, nil)
-		db.MarkBroken(e.sqlDBs, m.Path)
+		e.markBroken(m, nil)
 	} else if e.cfg.Common.DeleteUnplayable && isUnplayableVideoAudio(m, result.Error) {
 		// Only delete if ffprobe failed on video/audio files
 		// For other media types, ffprobe failure is too risky to delete
@@ -704,8 +708,7 @@ func (e *Engine) handleUnsuccessfulProcessing(m models.ShrinkMedia, result model
 			_ = os.Remove(result.SourcePath)
 		}
 	} else {
-		// Mark as error without moving/deleting
-		db.MarkProcessingError(e.sqlDBs, m.Path)
+		e.markBroken(m, nil)
 	}
 
 	// Clean up any partial outputs and intermediate source files

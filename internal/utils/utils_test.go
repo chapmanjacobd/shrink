@@ -122,6 +122,45 @@ func TestIsOptimizedPath(t *testing.T) {
 	}
 }
 
+func TestBrokenPath(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+		want string
+	}{
+		{name: "media file", path: "/media/video.mp4", want: "/media/video.broken.mp4"},
+		{name: "compound extension", path: "/media/archive.tar.gz", want: "/media/archive.tar.broken.gz"},
+		{name: "no extension", path: "/media/video", want: "/media/video.broken"},
+		{name: "already broken", path: "/media/video.broken.mp4", want: "/media/video.broken.mp4"},
+		{name: "already broken no extension", path: "/media/video.broken", want: "/media/video.broken"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := BrokenPath(tt.path); got != tt.want {
+				t.Errorf("BrokenPath(%q) = %q, want %q", tt.path, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsBrokenPath(t *testing.T) {
+	tests := []struct {
+		path string
+		want bool
+	}{
+		{"/media/video.broken.mp4", true},
+		{"/media/video.broken", true},
+		{"/media/video.mp4", false},
+		{"/media/.broken/video.mp4", false},
+		{"/media/video.av1.mkv", false},
+	}
+	for _, tt := range tests {
+		if got := IsBrokenPath(tt.path); got != tt.want {
+			t.Errorf("IsBrokenPath(%q) = %v, want %v", tt.path, got, tt.want)
+		}
+	}
+}
+
 func TestParseDurationString(t *testing.T) {
 	got := ParseDurationString("1h30m")
 	if got != 90*time.Minute {

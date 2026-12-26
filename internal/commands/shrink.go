@@ -318,6 +318,17 @@ func (c *ShrinkCmd) filterByTools(media []models.ShrinkMedia, registry *MediaReg
 			continue
 		}
 
+		// Files already renamed as broken should not be processed again.
+		if utils.IsBrokenPath(m.Path) {
+			if !c.Simulate {
+				db.MarkBroken(c.sqlDBs, m.Path)
+			}
+			if c.Move != "" {
+				skipped = append(skipped, m)
+			}
+			continue
+		}
+
 		p := registry.GetProcessor(&m)
 		if p == nil {
 			// If it's a known media/archive extension, it was filtered out by flags
@@ -657,14 +668,29 @@ func (c *ShrinkCmd) getDestPath(path, target string) string {
 	return filepath.Join(targetDir, relPath)
 }
 
+func (c *ShrinkCmd) brokenTarget() string {
+	if c.MoveBroken != "" {
+		return c.MoveBroken
+	}
+	return c.Move
+}
+
+func (c *ShrinkCmd) brokenDestPath(path string) string {
+	dest := path
+	if target := c.brokenTarget(); target != "" {
+		dest = c.getDestPath(path, target)
+	}
+	return utils.BrokenPath(dest)
+}
+
 func (c *ShrinkCmd) MoveToBroken(path string, partFiles []string) {
-	if c.MoveBroken == "" || path == "" {
+	if path == "" {
 		return
 	}
 
-	dest := c.getDestPath(path, c.MoveBroken)
+	dest := c.brokenDestPath(path)
 	if pathsEqual(path, dest) {
-		slog.Debug("Skipping broken move; file already in destination", "path", path, "target", c.MoveBroken)
+		slog.Debug("File is already marked broken", "path", path)
 		return
 	}
 	// Ensure destination directory exists
@@ -691,7 +717,7 @@ func (c *ShrinkCmd) MoveToBroken(path string, partFiles []string) {
 			partFile = filepath.Join(filepath.Dir(path), partFile)
 		}
 		if _, err := os.Stat(partFile); err == nil {
-			partDest := c.getDestPath(partFile, c.MoveBroken)
+			partDest := c.brokenDestPath(partFile)
 			if pathsEqual(partFile, partDest) {
 				continue
 			}

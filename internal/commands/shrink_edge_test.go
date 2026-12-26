@@ -49,10 +49,10 @@ func TestEdgeCases(t *testing.T) {
 	mountPoint, _ := utils.GetMountPoint(corruptVid)
 	var expectedBrokenPath string
 	if mountPoint == "" {
-		expectedBrokenPath = filepath.Join(moveBrokenDir, filepath.Base(filepath.Dir(corruptVid)), filepath.Base(corruptVid))
+		expectedBrokenPath = filepath.Join(moveBrokenDir, filepath.Base(filepath.Dir(corruptVid)), utils.BrokenPath(filepath.Base(corruptVid)))
 	} else {
 		relPath, _ := filepath.Rel(mountPoint, corruptVid)
-		expectedBrokenPath = filepath.Join(moveBrokenDir, relPath)
+		expectedBrokenPath = filepath.Join(moveBrokenDir, utils.BrokenPath(relPath))
 	}
 	if _, err := os.Stat(expectedBrokenPath); os.IsNotExist(err) {
 		t.Errorf("expected corrupt file to be moved to %s", expectedBrokenPath)
@@ -248,6 +248,23 @@ func TestFilterByToolsDoesNotMoveFiles(t *testing.T) {
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("filterByTools moved %s before confirmation: %v", path, err)
 		}
+	}
+}
+
+func TestFilterByToolsSkipsAlreadyBrokenFiles(t *testing.T) {
+	cmd := &ShrinkCmd{
+		unknownExtensions: make(map[string]UnknownExt),
+		skippedByTool:     make(map[string]int64),
+	}
+	brokenPath := filepath.Join(t.TempDir(), "clip.broken.avi")
+	media := []models.ShrinkMedia{{Path: brokenPath, Ext: ".avi"}}
+
+	filtered, skipped := cmd.filterByTools(media, nil, InstalledTools{})
+	if len(filtered) != 0 {
+		t.Fatalf("expected broken file to be filtered, got %d", len(filtered))
+	}
+	if len(skipped) != 0 {
+		t.Fatalf("expected broken file not to be queued for moving, got %+v", skipped)
 	}
 }
 

@@ -461,6 +461,29 @@ func IsOptimizedPath(path string) bool {
 	return false
 }
 
+// BrokenPath inserts ".broken" before the original extension:
+// "video.mp4" -> "video.broken.mp4". Paths already marked broken are returned
+// unchanged.
+func BrokenPath(path string) string {
+	ext := filepath.Ext(path)
+	stem := strings.TrimSuffix(path, ext)
+	if IsBrokenPath(path) {
+		return path
+	}
+	return stem + ".broken" + ext
+}
+
+// IsBrokenPath reports whether a filename already has the ".broken" marker.
+func IsBrokenPath(path string) bool {
+	base := strings.ToLower(filepath.Base(path))
+	if strings.HasSuffix(base, ".broken") {
+		return true
+	}
+	ext := filepath.Ext(base)
+	stem := strings.TrimSuffix(base, ext)
+	return strings.HasSuffix(stem, ".broken")
+}
+
 var SQLiteExtensions = []string{".sqlite", ".sqlite3", ".db", ".db3", ".s3db", ".sl3"}
 
 var AudioExtensions = []string{

@@ -24,7 +24,7 @@ const (
 	ShrinkStatusUnplayable   = 3 // File was unplayable/corrupt
 	ShrinkStatusError        = 5 // Processing error (file-specific, not environment)
 	ShrinkStatusSkipped      = 6 // Skipped (no savings, already optimized, etc.)
-	ShrinkStatusBroken       = 7 // File is broken (moved to broken directory)
+	ShrinkStatusBroken       = 7 // File is broken (renamed/moved with .broken suffix)
 )
 
 // MediaRecord represents a row in the media table
