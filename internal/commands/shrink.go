@@ -576,6 +576,15 @@ func (c *ShrinkCmd) ApplyContinueFrom(media []models.ShrinkMedia) []models.Shrin
 // File Operations
 // ============================================================================
 
+// isWithinDir reports whether path is dir itself or anywhere below it.
+func isWithinDir(path, dir string) bool {
+	rel, err := filepath.Rel(dir, path)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+}
+
 // getDestPath calculates destination path preserving full relative directory structure
 // from the source mount point.
 //
@@ -583,20 +592,28 @@ func (c *ShrinkCmd) ApplyContinueFrom(media []models.ShrinkMedia) []models.Shrin
 //   - Source: /mnt/d8/dump/audio/test/a/b/c.mp3
 //   - With --move /mnt/d9/out  → /mnt/d9/out/dump/audio/test/a/b/c.mka
 //   - With --move :/out        → /mnt/d8/out/dump/audio/test/a/b/c.mka
+//
+// Files that are already inside the destination tree are left in place so a
+// move such as --move :/check/ never creates check/check/... paths.
 func (c *ShrinkCmd) getDestPath(path, target string) string {
-	mountPoint, err := utils.GetMountPoint(path)
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		absPath = filepath.Clean(path)
+	}
+
+	mountPoint, err := utils.GetMountPoint(absPath)
 	if err != nil {
 		// Fallback: use parent folder + filename to avoid flat dump
-		parentFolder := filepath.Base(filepath.Dir(path))
-		return filepath.Join(target, parentFolder, filepath.Base(path))
+		parentFolder := filepath.Base(filepath.Dir(absPath))
+		return filepath.Join(target, parentFolder, filepath.Base(absPath))
 	}
 
 	// Get relative path from mount point
-	relPath, err := filepath.Rel(mountPoint, path)
+	relPath, err := filepath.Rel(mountPoint, absPath)
 	if err != nil {
 		// Fallback: use parent folder + filename
-		parentFolder := filepath.Base(filepath.Dir(path))
-		return filepath.Join(target, parentFolder, filepath.Base(path))
+		parentFolder := filepath.Base(filepath.Dir(absPath))
+		return filepath.Join(target, parentFolder, filepath.Base(absPath))
 	}
 
 	// Determine target directory
@@ -633,6 +650,10 @@ func (c *ShrinkCmd) getDestPath(path, target string) string {
 		}
 	}
 
+	if absTargetDir, err := filepath.Abs(targetDir); err == nil && isWithinDir(absPath, absTargetDir) {
+		return path
+	}
+
 	return filepath.Join(targetDir, relPath)
 }
 
@@ -642,6 +663,10 @@ func (c *ShrinkCmd) MoveToBroken(path string, partFiles []string) {
 	}
 
 	dest := c.getDestPath(path, c.MoveBroken)
+	if pathsEqual(path, dest) {
+		slog.Debug("Skipping broken move; file already in destination", "path", path, "target", c.MoveBroken)
+		return
+	}
 	// Ensure destination directory exists
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		slog.Warn("Failed to create destination directory", "path", dest, "error", err)
@@ -667,6 +692,9 @@ func (c *ShrinkCmd) MoveToBroken(path string, partFiles []string) {
 		}
 		if _, err := os.Stat(partFile); err == nil {
 			partDest := c.getDestPath(partFile, c.MoveBroken)
+			if pathsEqual(partFile, partDest) {
+				continue
+			}
 			// Ensure destination directory exists
 			if err := os.MkdirAll(filepath.Dir(partDest), 0o755); err != nil {
 				slog.Warn("Failed to create destination directory", "path", partDest, "error", err)
@@ -684,6 +712,10 @@ func (c *ShrinkCmd) MoveToBroken(path string, partFiles []string) {
 func (c *ShrinkCmd) MoveTo(path string) {
 	if c.Move != "" && path != "" {
 		dest := c.getDestPath(path, c.Move)
+		if pathsEqual(path, dest) {
+			slog.Debug("Skipping move; file already in destination", "path", path, "target", c.Move)
+			return
+		}
 		// Ensure destination directory exists
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 			slog.Warn("Failed to create destination directory", "path", dest, "error", err)
@@ -702,6 +734,10 @@ func (c *ShrinkCmd) MoveToSkipped(path string, partFiles []string) {
 	}
 
 	dest := c.getDestPath(path, c.Move)
+	if pathsEqual(path, dest) {
+		slog.Debug("Skipping skipped-file move; file already in destination", "path", path, "target", c.Move)
+		return
+	}
 	// Ensure destination directory exists
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		slog.Warn("Failed to create destination directory", "path", dest, "error", err)
@@ -727,6 +763,9 @@ func (c *ShrinkCmd) MoveToSkipped(path string, partFiles []string) {
 		}
 		if _, err := os.Stat(partFile); err == nil {
 			partDest := c.getDestPath(partFile, c.Move)
+			if pathsEqual(partFile, partDest) {
+				continue
+			}
 			// Ensure destination directory exists
 			if err := os.MkdirAll(filepath.Dir(partDest), 0o755); err != nil {
 				slog.Warn("Failed to create destination directory", "path", partDest, "error", err)

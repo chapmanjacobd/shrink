@@ -140,6 +140,101 @@ func TestGetDestPath(t *testing.T) {
 	}
 }
 
+func TestGetDestPathKeepsFilesAlreadyInTarget(t *testing.T) {
+	tempDir := t.TempDir()
+	mountPoint, err := utils.GetMountPoint(tempDir)
+	if err != nil {
+		t.Fatalf("failed to get mount point: %v", err)
+	}
+	targetDir := filepath.Join(tempDir, "check")
+	relTarget, err := filepath.Rel(mountPoint, targetDir)
+	if err != nil {
+		t.Fatalf("failed to get relative target: %v", err)
+	}
+	target := ":/" + relTarget
+
+	cmd := &ShrinkCmd{}
+	tests := []struct {
+		name string
+		path string
+	}{
+		{
+			name: "file directly under destination",
+			path: filepath.Join(targetDir, "video", "clip.mkv"),
+		},
+		{
+			name: "file inside already nested destination",
+			path: filepath.Join(targetDir, "check", "porn", "video", "dump", "porn", "video", "clip.mkv"),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dest := cmd.getDestPath(tt.path, target)
+			if dest != tt.path {
+				t.Errorf("expected %s to stay at %s, got %s", tt.path, tt.path, dest)
+			}
+		})
+	}
+}
+
+func TestMoveSkipsFilesAlreadyInTarget(t *testing.T) {
+	tempDir := t.TempDir()
+	mountPoint, err := utils.GetMountPoint(tempDir)
+	if err != nil {
+		t.Fatalf("failed to get mount point: %v", err)
+	}
+	targetDir := filepath.Join(tempDir, "check")
+	relTarget, err := filepath.Rel(mountPoint, targetDir)
+	if err != nil {
+		t.Fatalf("failed to get relative target: %v", err)
+	}
+	target := ":/" + relTarget
+
+	tests := []struct {
+		name string
+		move func(*ShrinkCmd, string)
+	}{
+		{
+			name: "processed move",
+			move: func(cmd *ShrinkCmd, path string) { cmd.MoveTo(path) },
+		},
+		{
+			name: "skipped move",
+			move: func(cmd *ShrinkCmd, path string) { cmd.MoveToSkipped(path, nil) },
+		},
+		{
+			name: "broken move",
+			move: func(cmd *ShrinkCmd, path string) { cmd.MoveToBroken(path, nil) },
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			source := filepath.Join(targetDir, "video", "clip.mkv")
+			if err := os.MkdirAll(filepath.Dir(source), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			content := []byte("keep me")
+			if err := os.WriteFile(source, content, 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			cmd := &ShrinkCmd{}
+			cmd.Move = target
+			cmd.MoveBroken = target
+			tt.move(cmd, source)
+
+			if _, err := os.Stat(source); err != nil {
+				t.Fatalf("source was moved out of destination: %v", err)
+			}
+			if err := os.Remove(source); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestShrinkVideo(t *testing.T) {
 	scenario := testutils.Scenario{
 		Description: "Shrinking a small video file replaces it with a smaller AV1 version",
